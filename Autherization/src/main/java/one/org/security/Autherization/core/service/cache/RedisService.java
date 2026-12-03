@@ -8,17 +8,56 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import one.org.security.Autherization.core.domain.entity.AuthorizationEntity;
 import one.org.security.Autherization.core.domain.entity.ClientEntity;
 
-@Slf4j
 @Service
+@Slf4j
 public class RedisService {
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
+    private ObjectMapper objectMapper;
+
     public RedisService() {
+    }
+
+    @PostConstruct
+    public void init() {
+        objectMapper = new ObjectMapper();
+        objectMapper.registerModule(new JavaTimeModule());
+        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+
+        // Add Spring Security and OAuth2 modules for correct deserialization of complex
+        // types
+        ClassLoader classLoader = this.getClass().getClassLoader();
+        java.util.List<com.fasterxml.jackson.databind.Module> modules = org.springframework.security.jackson2.SecurityJackson2Modules
+                .getModules(classLoader);
+        objectMapper.registerModules(modules);
+        objectMapper.registerModule(
+                new org.springframework.security.oauth2.server.authorization.jackson2.OAuth2AuthorizationServerJackson2Module());
+
+        // Enable default typing to preserve type information for generic Map entries
+        // (like attributes)
+        BasicPolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("one.org.security.Autherization.core.domain.entity.")
+                .allowIfSubType("org.springframework.security.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .build();
+        objectMapper.activateDefaultTyping(
+                typeValidator,
+                ObjectMapper.DefaultTyping.NON_FINAL,
+                com.fasterxml.jackson.annotation.JsonTypeInfo.As.PROPERTY);
     }
 
     public boolean saveClient(ClientEntity client) {
@@ -39,7 +78,7 @@ public class RedisService {
             stringRedisTemplate.opsForValue().set(key, value.toString(), 15, java.util.concurrent.TimeUnit.MINUTES);
             return true;
         } catch (Exception e) {
-            log.error("Error saving client to Redis: {}", e.getMessage(), e);
+            log.error("Error saving client to Redis", e);
             return false;
         }
     }
@@ -65,7 +104,7 @@ public class RedisService {
                 }
             }
         } catch (Exception e) {
-            log.error("Error retrieving client from Redis: {}", e.getMessage(), e);
+            log.error("Error getting client from Redis", e);
         }
         return null;
     }
@@ -75,7 +114,7 @@ public class RedisService {
             String key = "client:" + clientId;
             return Boolean.TRUE.equals(stringRedisTemplate.delete(key));
         } catch (Exception e) {
-            log.error("Error deleting client from Redis: {}", e.getMessage(), e);
+            log.error("Error deleting client from Redis", e);
             return false;
         }
     }
@@ -84,24 +123,19 @@ public class RedisService {
         try {
             log.debug("RedisService.saveAuthorizationEntity called for id: {}", entity.getId());
 
-            // Strategy: Serialize the entire AuthorizationEntity to a Base64 string.
-            // This satisfies the "store as string" requirement and safely handles all
-            // nested complex types
-            // (like OAuth2AuthorizationRequest in attributes) without JSON deserialization
-            // issues.
-            String value = serializeObject(entity);
+            String value = objectMapper.writeValueAsString(entity);
             String id = entity.getId();
 
             stringRedisTemplate.opsForValue().set("auth:id:" + id, value, 10, TimeUnit.MINUTES);
-            log.debug("Saved auth entity to redis as BASE64 STRING. Key: auth:id:{}", id);
+            log.debug("Saved auth entity to redis as JSON. Key: auth:id:{}", id);
 
             // Same for indices - they just point to the ID
             if (entity.getAuthorizationCode() != null) {
                 stringRedisTemplate.opsForValue().set("auth:code:" + entity.getAuthorizationCode().getTokenValue(), id,
                         10,
                         TimeUnit.MINUTES);
-                log.debug("Saved auth code mapping: auth:code:{} -> {}", entity.getAuthorizationCode().getTokenValue(),
-                        id);
+                log.debug("Saved auth code mapping: auth:code:{} -> {}",
+                        "PRESENT", id); // Redacted
             }
 
             if (entity.getRefreshToken() != null) {
@@ -109,7 +143,7 @@ public class RedisService {
                         id, 10,
                         TimeUnit.MINUTES);
                 log.debug("Saved refresh token mapping: auth:refresh_token:{} -> {}",
-                        entity.getRefreshToken().getTokenValue(), id);
+                        "PRESENT", id); // Redacted
             }
 
             if (entity.getAccessToken() != null) {
@@ -117,23 +151,23 @@ public class RedisService {
                         id, 10,
                         TimeUnit.MINUTES);
                 log.debug("Saved access token mapping: auth:access_token:{} -> {}",
-                        entity.getAccessToken().getTokenValue(), id);
+                        "PRESENT", id); // Redacted
             }
 
             String state = entity.getState();
             if (state != null) {
                 stringRedisTemplate.opsForValue().set("auth:state:" + state, id, 10, TimeUnit.MINUTES);
-                log.debug("Saved tracking state mapping: auth:state:{} -> {}", state, id);
+                log.debug("Saved tracking state mapping for authorization {}", id);
             }
 
             String clientState = entity.getClientState();
             if (clientState != null && !clientState.equals(state)) {
                 stringRedisTemplate.opsForValue().set("auth:state:" + clientState, id, 10, TimeUnit.MINUTES);
-                log.debug("Saved client state mapping: auth:state:{} -> {}", clientState, id);
+                log.debug("Saved client state mapping for authorization {}", id);
             }
 
         } catch (Exception e) {
-            log.error("RedisService.saveAuthorizationEntity failed: {}", e.getMessage(), e);
+            log.error("RedisService.saveAuthorizationEntity failed", e);
             throw new RuntimeException(e);
         }
     }
@@ -163,40 +197,18 @@ public class RedisService {
         }
     }
 
-    // Helper to serialize any object to Base64 String
-    private String serializeObject(java.io.Serializable obj) throws java.io.IOException {
-        if (obj == null)
-            return null;
-        try (java.io.ByteArrayOutputStream sh = new java.io.ByteArrayOutputStream();
-                java.io.ObjectOutputStream os = new java.io.ObjectOutputStream(sh)) {
-            os.writeObject(obj);
-            return java.util.Base64.getEncoder().encodeToString(sh.toByteArray());
-        }
-    }
-
-    // Helper to deserialize Base64 String back to Object
-    private Object deserializeObject(String str) throws java.io.IOException, ClassNotFoundException {
-        if (str == null)
-            return null;
-        byte[] data = java.util.Base64.getDecoder().decode(str);
-        try (java.io.ByteArrayInputStream sh = new java.io.ByteArrayInputStream(data);
-                java.io.ObjectInputStream is = new java.io.ObjectInputStream(sh)) {
-            return is.readObject();
-        }
-    }
-
     public AuthorizationEntity findAuthorizationEntityById(String id) {
         try {
             log.debug("RedisService.findAuthorizationEntityById called for id: {}", id);
             String value = stringRedisTemplate.opsForValue().get("auth:id:" + id);
             if (value != null) {
-                log.debug("Found base64 string for id: {}", id);
-                return (AuthorizationEntity) deserializeObject(value);
+                log.debug("Found JSON string for id: {}", id);
+                return objectMapper.readValue(value, AuthorizationEntity.class);
             } else {
                 log.debug("Authorization entity NOT found for id: {}", id);
             }
         } catch (Exception e) {
-            log.error("RedisService.findAuthorizationEntityById failed: {}", e.getMessage(), e);
+            log.error("RedisService.findAuthorizationEntityById failed", e);
         }
         return null;
     }
@@ -204,7 +216,8 @@ public class RedisService {
     public AuthorizationEntity findAuthorizationEntityByToken(String token, OAuth2TokenType tokenType) {
         try {
             log.debug("RedisService.findAuthorizationEntityByToken called. TokenType: {}, Token: {}",
-                    (tokenType != null ? tokenType.getValue() : "null"), token);
+                    (tokenType != null ? tokenType.getValue() : "null"), "REDACTED");
+
             if (tokenType == null) {
                 return null;
             }
@@ -225,10 +238,9 @@ public class RedisService {
                 return findAuthorizationEntityById(id);
             }
         } catch (Exception e) {
-            log.error("RedisService.findAuthorizationEntityByToken CRASHED: {}", e.getMessage(), e);
-            throw e; // Bubble up
+            log.error("RedisService.findAuthorizationEntityByToken CRASHED", e);
+            throw e;
         }
         return null;
     }
-
 }

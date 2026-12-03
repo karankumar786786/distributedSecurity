@@ -12,8 +12,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Component
+@Slf4j
 public class LoggingFilter extends OncePerRequestFilter {
 
     @Override
@@ -26,7 +26,7 @@ public class LoggingFilter extends OncePerRequestFilter {
         }
 
         log.debug("================= REQUEST START =================");
-        log.debug("URI: {}", request.getRequestURI());
+        log.info("URI: {}", request.getRequestURI());
         log.debug("Method: {}", request.getMethod());
         log.debug("Query: {}", request.getQueryString());
 
@@ -47,7 +47,7 @@ public class LoggingFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } finally {
             log.debug("================= RESPONSE END =================");
-            log.debug("Status: {}", response.getStatus());
+            log.info("Status: {}", response.getStatus());
             log.debug("Location: {}", response.getHeader("Location"));
             log.debug("=================================================");
         }

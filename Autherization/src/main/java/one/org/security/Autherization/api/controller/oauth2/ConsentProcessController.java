@@ -18,17 +18,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import one.org.security.Autherization.core.util.OAuth2Utils;
-import org.springframework.security.oauth2.core.endpoint.PkceParameterNames;
-
 import java.time.Instant;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-@Slf4j
 @Controller
+@Slf4j
 public class ConsentProcessController {
 
     @Autowired
@@ -49,31 +45,28 @@ public class ConsentProcessController {
             @RequestParam(value = OAuth2ParameterNames.SCOPE, required = false) String[] scopes,
             HttpServletRequest request) {
 
-        log.debug("DEBUG: ConsentProcessController - Processing consent");
-        log.debug("DEBUG: client_id: {}", clientId);
-        log.debug("DEBUG: state: {}", state);
-        log.debug("DEBUG: user_oauth_approval: {}", userApproval);
-        log.debug("DEBUG: scopes: {}", (scopes != null ? String.join(", ", scopes) : "null"));
+        log.debug("Processing consent for client_id: {}", clientId);
 
         // Check if user denied
         if (!"true".equals(userApproval)) {
-            log.warn("DEBUG: User denied consent");
+            log.info("User denied consent for client: {}", clientId);
             return "redirect:" + redirectUri + "?error=access_denied&state=" + state;
         }
 
         // Get authenticated user
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
-            log.warn("DEBUG: User not authenticated");
+            log.warn("User not authenticated during consent processing");
             return "redirect:" + redirectUri + "?error=access_denied&state=" + state;
         }
 
-        log.debug("DEBUG: Authenticated user: {}", authentication.getName());
+        String principalName = authentication.getName();
+        log.debug("Authenticated user: {}", principalName);
 
         // Get registered client
         RegisteredClient registeredClient = registeredClientRepository.findByClientId(clientId);
         if (registeredClient == null) {
-            log.error("DEBUG: Client not found: {}", clientId);
+            log.warn("Client not found: {}", clientId);
             return "redirect:" + redirectUri + "?error=invalid_client&state=" + state;
         }
 
@@ -85,17 +78,17 @@ public class ConsentProcessController {
             }
         }
 
-        log.debug("DEBUG: Approved scopes: {}", approvedScopes);
+        log.debug("Approved scopes: {}", approvedScopes);
 
         // Try to find existing authorization by state
         OAuth2Authorization existingAuth = authorizationService.findByToken(state, new OAuth2TokenType("state"));
 
         if (existingAuth == null) {
-            log.warn("DEBUG: No existing authorization found for state: {}", state);
+            log.warn("No existing authorization found for submitted state");
             return "redirect:" + redirectUri + "?error=invalid_request&state=" + state;
         }
 
-        log.debug("DEBUG: Found existing authorization: {}", existingAuth.getId());
+        log.debug("Found existing authorization: {}", existingAuth.getId());
 
         // Recover missing parameters from the saved authorization request if needed
         org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest authorizationRequest = existingAuth
@@ -107,25 +100,13 @@ public class ConsentProcessController {
                 clientId = authorizationRequest.getClientId();
             if (redirectUri == null)
                 redirectUri = authorizationRequest.getRedirectUri();
-            if (responseType == null)
-                responseType = authorizationRequest.getResponseType().getValue();
 
-            Map<String, String> pkceParams = OAuth2Utils.extractPkceParameters(existingAuth);
-            if (codeChallenge == null) {
-                codeChallenge = pkceParams.get(PkceParameterNames.CODE_CHALLENGE);
-            }
-            if (codeChallengeMethod == null) {
-                codeChallengeMethod = pkceParams.get(PkceParameterNames.CODE_CHALLENGE_METHOD);
-            }
-
-            log.debug("DEBUG: Recovered parameters from Authorization");
-            log.debug("DEBUG: Recovered client_id: {}", clientId);
-            log.debug("DEBUG: Recovered redirect_uri: {}", redirectUri);
+            log.debug("Recovered parameters - client_id: {}, redirect_uri: {}", clientId, redirectUri);
         }
 
         if (redirectUri == null) {
-            log.error("DEBUG: ERROR - Missing redirect_uri and could not recover from Authorization");
-            return "error"; // Should probably have a better error page
+            log.error("Missing redirect_uri and could not recover from Authorization for client: {}", clientId);
+            return "error";
         }
 
         // Generate authorization code
@@ -135,7 +116,7 @@ public class ConsentProcessController {
                 Instant.now().plusSeconds(300) // 5 minutes
         );
 
-        log.debug("DEBUG: Generated authorization code: {}", authorizationCode.getTokenValue());
+        log.debug("Generated authorization code");
 
         // Update authorization with the code and approved scopes
         OAuth2Authorization updatedAuth = OAuth2Authorization.from(existingAuth)
@@ -144,7 +125,7 @@ public class ConsentProcessController {
                 .build();
 
         authorizationService.save(updatedAuth);
-        log.info("DEBUG: Saved authorization with code");
+        log.info("Saved authorization with code for user: {}", principalName);
 
         // Use the original client state for the redirect back to the client
         String finalState = (String) existingAuth.getAttribute("client_state");
@@ -158,8 +139,6 @@ public class ConsentProcessController {
                 .queryParam(OAuth2ParameterNames.STATE, finalState)
                 .build()
                 .toUriString();
-
-        log.info("DEBUG: Redirecting to: {}", redirectUrl);
 
         return "redirect:" + redirectUrl;
     }

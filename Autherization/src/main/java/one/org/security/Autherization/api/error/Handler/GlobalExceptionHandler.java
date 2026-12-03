@@ -3,6 +3,7 @@ package one.org.security.Autherization.api.error.Handler;
 import java.nio.file.AccessDeniedException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -21,33 +22,33 @@ import one.org.security.Autherization.api.error.CustomError.AuthorizationNotFoun
 import one.org.security.Autherization.api.error.CustomError.ClientNotFoundException;
 import one.org.security.Autherization.api.error.StandardErrorApiResponse;
 
-@Slf4j
 @RestControllerAdvice(basePackages = "one.org.security.Autherization.api")
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ClientNotFoundException.class)
     public ResponseEntity<StandardErrorApiResponse> handleClientNotFoundException(ClientNotFoundException ex) {
         log.warn("Client not found: {}", ex.getMessage());
-        return build(HttpStatus.NOT_FOUND, ex.getMessage(), null);
+        return build(HttpStatus.NOT_FOUND, "Client not found", null);
     }
 
     @ExceptionHandler(AuthorizationNotFoundException.class)
     public ResponseEntity<StandardErrorApiResponse> handleAuthorizationNotFoundException(
             AuthorizationNotFoundException ex) {
-        log.warn("Authorization not found: {}", ex.getMessage());
-        return build(HttpStatus.NOT_FOUND, ex.getMessage(), null);
+        log.warn("Authorization not found");
+        return build(HttpStatus.NOT_FOUND, "Authorization not found", null);
     }
 
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<StandardErrorApiResponse> handleSecurityException(SecurityException ex) {
         log.warn("Security exception: {}", ex.getMessage());
-        return build(HttpStatus.FORBIDDEN, ex.getMessage(), null);
+        return build(HttpStatus.FORBIDDEN, "Access Denied", null);
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<StandardErrorApiResponse> handleDuplicateKeyException(DuplicateKeyException ex) {
-        log.warn("Duplicate key: {}", ex.getMessage());
-        return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+        log.warn("Duplicate key exception", ex);
+        return build(HttpStatus.CONFLICT, "Resource already exists", null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -57,61 +58,57 @@ public class GlobalExceptionHandler {
                 .getAllErrors()
                 .stream()
                 .map(error -> error.getDefaultMessage())
-                .collect(java.util.stream.Collectors.toList());
-        log.debug("Validation error: {}", details);
+                .collect(Collectors.toList());
         return build(HttpStatus.BAD_REQUEST, "Validation Error", details);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<StandardErrorApiResponse> handleHttpRequestMethodNotSupportedException(
             HttpRequestMethodNotSupportedException ex) {
-        return build(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(), null);
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Request method '" + ex.getMethod() + "' not supported", null);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<StandardErrorApiResponse> handleHttpMediaTypeNotSupportedException(
             HttpMediaTypeNotSupportedException ex) {
-        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), null);
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content type not supported", null);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<StandardErrorApiResponse> handleHttpMessageNotReadableException(
             HttpMessageNotReadableException ex) {
         log.warn("Malformed JSON request: {}", ex.getMessage());
-        return build(HttpStatus.BAD_REQUEST, "Malformed JSON request", List.of(ex.getMessage()));
+        return build(HttpStatus.BAD_REQUEST, "Malformed JSON request", null);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<StandardErrorApiResponse> handleMethodArgumentTypeMismatchException(
             MethodArgumentTypeMismatchException ex) {
-        return build(HttpStatus.BAD_REQUEST,
-                String.format("The parameter '%s' of value '%s' could not be converted to type '%s'", ex.getName(),
-                        ex.getValue(), ex.getRequiredType().getSimpleName()),
-                null);
+        return build(HttpStatus.BAD_REQUEST, "Invalid parameter type", null);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<StandardErrorApiResponse> handleMissingServletRequestParameterException(
             MissingServletRequestParameterException ex) {
-        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+        return build(HttpStatus.BAD_REQUEST, "Missing required parameter: " + ex.getParameterName(), null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<StandardErrorApiResponse> handleAccessDeniedException(
             AccessDeniedException ex) {
         log.warn("Access denied: {}", ex.getMessage());
-        return build(HttpStatus.FORBIDDEN, "Access Denied", List.of("Access denied"));
+        return build(HttpStatus.FORBIDDEN, "Access Denied", null);
     }
 
     @ExceptionHandler(NoSuchMethodError.class)
     public ResponseEntity<StandardErrorApiResponse> handleNoSuchMethodError(NoSuchMethodError ex) {
-        log.error("Method Not Found Error: {}", ex.getMessage(), ex);
+        log.error("NoSuchMethodError occurred", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", null);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<StandardErrorApiResponse> handleGenericException(Exception ex) {
-        log.error("Unexpected error: {}", ex.getMessage(), ex);
+        log.error("Unhandled exception occurred", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", null);
     }
 

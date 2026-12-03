@@ -7,9 +7,9 @@ import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Component
 @Primary
+@Slf4j
 public class CustomEncodingService implements PasswordEncoder {
 
     @Autowired
@@ -17,7 +17,7 @@ public class CustomEncodingService implements PasswordEncoder {
 
     @Override
     public String encode(CharSequence rawPassword) {
-        log.trace("CustomEncodingService: encode called for {}", rawPassword);
+        log.trace("CustomEncodingService: encode called");
         if (rawPassword == null) {
             return null;
         }
@@ -26,12 +26,12 @@ public class CustomEncodingService implements PasswordEncoder {
 
     @Override
     public boolean matches(CharSequence rawPassword, String encodedPassword) {
-        log.trace("CustomEncodingService: matches called. Raw: {}, Encoded: {}", rawPassword, encodedPassword);
+        log.trace("CustomEncodingService: matches called");
         if (rawPassword == null || encodedPassword == null) {
             return false;
         }
         boolean result = hmacEncodingService.verify(encodedPassword, rawPassword.toString());
-        log.debug("CustomEncodingService: matches result: {}", result);
+        log.trace("CustomEncodingService: matches result: {}", result);
         return result;
     }
 }

@@ -22,23 +22,18 @@ public class OAuth2DebugFilter extends OncePerRequestFilter {
 
         if (uri.contains("/oauth2/")) {
             log.debug("==============================================");
-            log.debug("DEBUG: OAuth2DebugFilter - {} {}", method, uri);
-            log.debug("DEBUG: Parameters: {}", request.getParameterMap().keySet());
-            log.debug("DEBUG: Has user_oauth_approval: {}", request.getParameter("user_oauth_approval"));
+            log.debug("OAuth2DebugFilter - {} {}", method, uri);
+            log.debug("Parameters: {}", request.getParameterMap().keySet());
 
-            // Show scope parameters
             String[] scopes = request.getParameterValues("scope");
             if (scopes != null) {
-                log.debug("DEBUG: Scope count: {}", scopes.length);
-                for (int i = 0; i < scopes.length; i++) {
-                    log.debug("DEBUG: Scope[{}]: {}", i, scopes[i]);
-                }
+                log.debug("Scope count: {}", scopes.length);
             }
 
             // Check authentication
             org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder
                     .getContext().getAuthentication();
-            log.debug("DEBUG: Authentication: {}",
+            log.debug("Authentication: {}",
                     (auth != null ? auth.getName() + " (authenticated=" + auth.isAuthenticated() + ")" : "null"));
             log.debug("==============================================");
         }

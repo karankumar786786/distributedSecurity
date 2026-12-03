@@ -19,13 +19,11 @@ public class CustomRequestBodyFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         if (request.getRequestURI().contains("/oauth2/authorize") && "POST".equalsIgnoreCase(request.getMethod())) {
-            log.debug("DEBUG: CustomRequestBodyFilter - Intercepted POST /oauth2/authorize");
+            log.debug("CustomRequestBodyFilter - Intercepted POST /oauth2/authorize");
             Map<String, String[]> parameterMap = request.getParameterMap();
-            parameterMap.forEach((key, value) -> {
-                log.debug("DEBUG: Param '{}' = {}", key, String.join(",", value));
-            });
+            log.debug("Authorization parameter names: {}", parameterMap.keySet());
             if (parameterMap.isEmpty()) {
-                log.debug("DEBUG: CustomRequestBodyFilter - NO PARAMETERS FOUND!");
+                log.debug("CustomRequestBodyFilter - NO PARAMETERS FOUND!");
             }
         }
 

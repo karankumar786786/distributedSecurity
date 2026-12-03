@@ -20,26 +20,20 @@ public class DebugFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        log.debug("DEBUG: DebugFilter (Pre-AuthCheck) - URI: {}", request.getRequestURI());
-        log.debug("DEBUG: Query: {}", request.getQueryString());
-        request.getParameterMap()
-                .forEach((k, v) -> log.debug("DEBUG: Param {}: {}", k, String.join(",", v)));
+        log.debug("DebugFilter (Pre-AuthCheck) - URI: {}", request.getRequestURI());
+        log.debug("Parameter names: {}", request.getParameterMap().keySet());
         if (auth != null) {
-            log.debug("DEBUG: DebugFilter - Auth found: {}, Auth={}, Authorities={}", auth.getName(),
-                    auth.isAuthenticated(), auth.getAuthorities());
+            log.debug("DebugFilter - Auth found: {}, Auth={}, Authorities={}", auth.getName(), auth.isAuthenticated(),
+                    auth.getAuthorities());
         } else {
-            log.debug("DEBUG: DebugFilter - No Authentication in Context!");
+            log.debug("DebugFilter - No Authentication in Context!");
         }
 
         try {
             filterChain.doFilter(request, response);
         } finally {
-            log.debug("DEBUG: DebugFilter (Post-Chain) - URI: {}", request.getRequestURI());
-            log.debug("DEBUG: Response Status: {}", response.getStatus());
-            String location = response.getHeader("Location");
-            if (location != null) {
-                log.debug("DEBUG: Response Location: {}", location);
-            }
+            log.debug("DebugFilter (Post-Chain) - URI: {}", request.getRequestURI());
+            log.debug("Response Status: {}", response.getStatus());
         }
     }
 }

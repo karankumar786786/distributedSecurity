@@ -22,7 +22,7 @@ public class LoggingAuthenticationEntryPoint implements AuthenticationEntryPoint
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException authException) throws IOException, ServletException {
-        log.debug("DEBUG: LoggingAuthenticationEntryPoint - Commencing redirect due to exception: {}",
+        log.debug("LoggingAuthenticationEntryPoint - Commencing redirect due to exception: {}",
                 authException.getMessage());
 
         String queryString = request.getQueryString();

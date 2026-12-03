@@ -1,7 +1,6 @@
 package one.org.security.Autherization.infrastructure.security.converter;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.extern.slf4j.Slf4j;
 import one.org.security.Autherization.core.domain.entity.UserMockEntity;
 import one.org.security.common.Jwt.JwtDTO;
 import one.org.security.common.Jwt.JwtService;
@@ -11,6 +10,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2AuthorizationCodeRequestAuthenticationConverter;
 import org.springframework.security.web.authentication.AuthenticationConverter;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * JWT-only authentication converter for OAuth2 authorization code requests.
@@ -49,7 +50,7 @@ public class SessionAwareAuthorizationCodeRequestAuthenticationConverter impleme
 
         String authHeader = request.getHeader(AUTHORIZATION_HEADER);
         if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
-            log.debug("DEBUG: SessionAwareConverter - No JWT token in Authorization header");
+            log.debug("SessionAwareConverter - No JWT token in Authorization header");
             return;
         }
 
@@ -69,7 +70,7 @@ public class SessionAwareAuthorizationCodeRequestAuthenticationConverter impleme
         }
 
         if (jwtDTO == null) {
-            log.debug("DEBUG: SessionAwareConverter - JWT validation failed");
+            log.debug("SessionAwareConverter - JWT validation failed");
             return;
         }
 
@@ -82,6 +83,6 @@ public class SessionAwareAuthorizationCodeRequestAuthenticationConverter impleme
                 user, null, user.getAuthorities());
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        log.debug("DEBUG: SessionAwareConverter - JWT authentication restored for user: {}", jwtDTO.username());
+        log.debug("SessionAwareConverter - JWT authentication restored for user: {}", jwtDTO.username());
     }
 }

@@ -23,7 +23,7 @@ public class TokenEndpointLoggingFilter extends OncePerRequestFilter {
         String requestURI = request.getRequestURI();
         String method = request.getMethod();
 
-        log.debug("FILTER: Entering - {} {} (State: {})", method, requestURI, request.getParameter("state"));
+        log.debug("FILTER: Entering - {} {}", method, requestURI);
 
         ContentCachingResponseWrapper responseWrapper = new ContentCachingResponseWrapper(response);
 
@@ -31,12 +31,6 @@ public class TokenEndpointLoggingFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, responseWrapper);
         } finally {
             int status = responseWrapper.getStatus();
-            String location = responseWrapper.getHeader("Location");
-
-            if (status == 302 && location != null) {
-                log.debug("FILTER: Redirecting to: {}", location);
-            }
-
             if (requestURI.equals("/oauth2/token")) {
                 log.info("=== TOKEN ENDPOINT RESPONSE ===");
                 log.info("Status: {}", status);

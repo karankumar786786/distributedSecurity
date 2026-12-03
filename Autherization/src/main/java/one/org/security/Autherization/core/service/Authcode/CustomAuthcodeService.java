@@ -19,8 +19,8 @@ import one.org.security.Autherization.core.domain.entity.AuthorizationEntity;
 import one.org.security.Autherization.core.domain.entity.AuthorizationEntity.TokenEntity;
 import one.org.security.Autherization.core.service.cache.RedisService;
 
-@Slf4j
 @Service
+@Slf4j
 public class CustomAuthcodeService implements OAuth2AuthorizationService {
 
     @Autowired
@@ -34,7 +34,7 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
         log.debug("save called for ID: {}", authorization.getId());
         AuthorizationEntity entity = toEntity(authorization);
         log.debug("Saving entity with code: {}",
-                (entity.getAuthorizationCode() != null ? entity.getAuthorizationCode().getTokenValue() : "NULL"));
+                (entity.getAuthorizationCode() != null ? "PRESENT" : "NULL")); // Redacted token value
         redisService.saveAuthorizationEntity(entity);
     }
 
@@ -58,7 +58,7 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
 
     @Override
     public OAuth2Authorization findByToken(String token, OAuth2TokenType tokenType) {
-        log.debug("CustomAuthcodeService.findByToken called. Token: {}, Type: {}", token,
+        log.debug("CustomAuthcodeService.findByToken called. Type: {}",
                 (tokenType != null ? tokenType.getValue() : "null"));
         AuthorizationEntity entity = redisService.findAuthorizationEntityByToken(token, tokenType);
         if (entity == null) {
@@ -70,7 +70,7 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
     }
 
     private AuthorizationEntity toEntity(OAuth2Authorization authorization) {
-        log.debug("toEntity called for ID: {}", authorization.getId());
+        log.trace("toEntity called for ID: {}", authorization.getId());
 
         java.util.Map<String, Object> attributes = new java.util.HashMap<>(authorization.getAttributes());
 
@@ -103,23 +103,18 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
 
             if (codeChallenge != null) {
                 attributes.put("code_challenge", codeChallenge);
-                log.debug("toEntity: Promoted code_challenge: {}", codeChallenge);
+                log.trace("toEntity: Promoted code_challenge");
             }
             if (codeChallengeMethod != null) {
                 attributes.put("code_challenge_method", codeChallengeMethod);
-                log.debug("toEntity: Promoted code_challenge_method: {}", codeChallengeMethod);
+                log.trace("toEntity: Promoted code_challenge_method: {}", codeChallengeMethod);
             }
             if (nonce != null) {
                 attributes.put("nonce", nonce);
-                log.debug("toEntity: Promoted nonce: {}", nonce);
+                log.trace("toEntity: Promoted nonce");
             }
 
-            log.debug("toEntity: Exhaustive AuthRequest Log:");
-            log.debug("  Attributes keys: {}", req.getAttributes().keySet());
-            req.getAttributes().forEach((k, v) -> log.debug("    Attr: {} = {}", k, v));
-            log.debug("  Params keys: {}", req.getAdditionalParameters().keySet());
-            req.getAdditionalParameters().forEach((k, v) -> log.debug("    Param: {} = {}", k, v));
-            log.debug("  Redirect URI: {}", req.getRedirectUri());
+            log.trace("toEntity: AuthRequest Params keys: {}", req.getAdditionalParameters().keySet());
         } else {
             log.warn("toEntity: OAuth2AuthorizationRequest MISSING or wrong type!");
         }
@@ -138,8 +133,8 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
                 .codeVerifier(codeVerifier)
                 .nonce(nonce);
 
-        log.debug("toEntity: Tracking State: {}", builder.build().getState());
-        log.debug("toEntity: Client State: {}", builder.build().getClientState());
+        log.trace("toEntity: Tracking State: {}", builder.build().getState());
+        log.trace("toEntity: Client State: {}", builder.build().getClientState());
 
         OAuth2Authorization.Token<OAuth2AuthorizationCode> code = authorization.getToken(OAuth2AuthorizationCode.class);
         if (code != null) {
@@ -176,7 +171,7 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
     }
 
     private OAuth2Authorization toObject(AuthorizationEntity entity) {
-        log.debug("toObject called for ID: {}", entity.getId());
+        log.trace("toObject called for ID: {}", entity.getId());
         try {
             RegisteredClient registeredClient = registeredClientRepository.findById(entity.getRegisteredClientId());
             if (registeredClient == null) {
@@ -185,7 +180,7 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
                         entity.getRegisteredClientId());
                 return null;
             }
-            log.debug("Found RegisteredClient: {}", registeredClient.getClientId());
+            log.trace("Found RegisteredClient: {}", registeredClient.getClientId());
 
             OAuth2Authorization.Builder builder = OAuth2Authorization.withRegisteredClient(registeredClient)
                     .id(entity.getId())
@@ -194,49 +189,29 @@ public class CustomAuthcodeService implements OAuth2AuthorizationService {
                     .authorizedScopes(entity.getAuthorizedScopes())
                     .attributes(attrs -> {
                         attrs.putAll(entity.getAttributes());
-                        log.debug("toObject: Loaded attributes keys: {}", attrs.keySet());
 
                         // Force restoration from flat fields for maximum reliability
                         if (entity.getCodeChallenge() != null) {
                             attrs.put("code_challenge", entity.getCodeChallenge());
-                            log.debug("toObject: Forcing code_challenge from flat field: {}",
-                                    entity.getCodeChallenge());
                         }
                         if (entity.getCodeChallengeMethod() != null) {
                             attrs.put("code_challenge_method", entity.getCodeChallengeMethod());
-                            log.debug("toObject: Forcing code_challenge_method from flat field: {}",
-                                    entity.getCodeChallengeMethod());
                         }
                         if (entity.getCodeVerifier() != null) {
                             attrs.put("code_verifier", entity.getCodeVerifier());
-                            log.debug("toObject: Forcing code_verifier from flat field: {}", entity.getCodeVerifier());
                         }
                         if (entity.getNonce() != null) {
                             attrs.put("nonce", entity.getNonce());
-                            log.debug("toObject: Forcing nonce from flat field: {}", entity.getNonce());
-                        }
-
-                        if (attrs.containsKey(
-                                "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest")) {
-                            Object authReqObj = attrs.get(
-                                    "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest");
-                            if (authReqObj instanceof org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest) {
-                                org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest req = (org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest) authReqObj;
-                                log.debug("toObject: OAuth2AuthorizationRequest params keys: {}",
-                                        req.getAdditionalParameters().keySet());
-                            }
                         }
                     });
 
             if (entity.getState() != null) {
                 builder.attribute(OAuth2ParameterNames.STATE, entity.getState());
-                log.debug("toObject: Tracking State restored: {}", entity.getState());
             }
 
             if (entity.getClientState() != null) {
                 // This is important for the final redirect back to the client
                 builder.attribute("client_state", entity.getClientState());
-                log.debug("toObject: Client State available: {}", entity.getClientState());
             }
 
             if (entity.getAuthorizationCode() != null) {

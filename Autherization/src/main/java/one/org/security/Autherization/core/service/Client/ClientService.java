@@ -9,10 +9,8 @@ import one.org.security.Autherization.core.domain.entity.ClientEntity;
 import one.org.security.Autherization.core.service.cache.RedisService;
 import one.org.security.Autherization.infrastructure.persistance.ClientRepository;
 
-import org.springframework.transaction.annotation.Transactional;
-
 @Service
-@Transactional
+@org.springframework.transaction.annotation.Transactional
 public class ClientService {
     @Autowired
     private ClientRepository clientRepository;

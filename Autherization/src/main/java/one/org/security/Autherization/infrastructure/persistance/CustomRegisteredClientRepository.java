@@ -3,7 +3,6 @@ package one.org.security.Autherization.infrastructure.persistance;
 import java.time.Duration;
 
 import org.bson.types.ObjectId;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -12,6 +11,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 
+import lombok.extern.slf4j.Slf4j;
 import one.org.security.Autherization.core.domain.entity.ClientEntity;
 import one.org.security.Autherization.core.service.Client.ClientService;
 
@@ -20,7 +20,7 @@ public class CustomRegisteredClientRepository implements RegisteredClientReposit
 
     public CustomRegisteredClientRepository(ClientService clientService) {
         this.clientService = clientService;
-        log.debug("DEBUG: CustomRegisteredClientRepository INSTANTIATED (Manual Bean)");
+        log.debug("CustomRegisteredClientRepository INSTANTIATED (Manual Bean)");
     }
 
     private final ClientService clientService;
@@ -38,7 +38,7 @@ public class CustomRegisteredClientRepository implements RegisteredClientReposit
 
     @Override
     public RegisteredClient findByClientId(String clientId) {
-        log.debug("DEBUG: CustomRegisteredClientRepository.findByClientId CALLED for {}", clientId);
+        log.debug("CustomRegisteredClientRepository.findByClientId CALLED for {}", clientId);
         try {
             ClientEntity client = clientService.findByClientId(clientId);
             if (client == null) {
@@ -47,7 +47,7 @@ public class CustomRegisteredClientRepository implements RegisteredClientReposit
             return toRegisteredClient(client);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error finding client by clientId: {}", clientId, e);
             return null;
         }
     }
