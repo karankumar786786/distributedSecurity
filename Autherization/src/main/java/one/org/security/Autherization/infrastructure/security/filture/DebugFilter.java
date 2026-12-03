@@ -21,9 +21,7 @@ public class DebugFilter extends OncePerRequestFilter {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         log.debug("DebugFilter (Pre-AuthCheck) - URI: {}", request.getRequestURI());
-        log.debug("Query: {}", request.getQueryString());
-        request.getParameterMap()
-                .forEach((k, v) -> log.debug("Param {}: {}", k, String.join(",", v)));
+        log.debug("Parameter names: {}", request.getParameterMap().keySet());
         if (auth != null) {
             log.debug("DebugFilter - Auth found: {}, Auth={}, Authorities={}", auth.getName(), auth.isAuthenticated(),
                     auth.getAuthorities());
@@ -36,10 +34,6 @@ public class DebugFilter extends OncePerRequestFilter {
         } finally {
             log.debug("DebugFilter (Post-Chain) - URI: {}", request.getRequestURI());
             log.debug("Response Status: {}", response.getStatus());
-            String location = response.getHeader("Location");
-            if (location != null) {
-                log.debug("Response Location: {}", location);
-            }
         }
     }
 }

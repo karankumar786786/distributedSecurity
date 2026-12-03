@@ -45,7 +45,7 @@ public class ConsentProcessController {
             @RequestParam(value = OAuth2ParameterNames.SCOPE, required = false) String[] scopes,
             HttpServletRequest request) {
 
-        log.debug("Processing consent for client_id: {}, state: {}", clientId, state);
+        log.debug("Processing consent for client_id: {}", clientId);
 
         // Check if user denied
         if (!"true".equals(userApproval)) {
@@ -84,7 +84,7 @@ public class ConsentProcessController {
         OAuth2Authorization existingAuth = authorizationService.findByToken(state, new OAuth2TokenType("state"));
 
         if (existingAuth == null) {
-            log.warn("No existing authorization found for state: {}", state);
+            log.warn("No existing authorization found for submitted state");
             return "redirect:" + redirectUri + "?error=invalid_request&state=" + state;
         }
 
@@ -139,8 +139,6 @@ public class ConsentProcessController {
                 .queryParam(OAuth2ParameterNames.STATE, finalState)
                 .build()
                 .toUriString();
-
-        log.debug("Redirecting to: {}", redirectUrl);
 
         return "redirect:" + redirectUrl;
     }

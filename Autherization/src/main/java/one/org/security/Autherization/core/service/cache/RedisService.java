@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import jakarta.annotation.PostConstruct;
@@ -47,8 +48,14 @@ public class RedisService {
 
         // Enable default typing to preserve type information for generic Map entries
         // (like attributes)
+        BasicPolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("one.org.security.Autherization.core.domain.entity.")
+                .allowIfSubType("org.springframework.security.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .build();
         objectMapper.activateDefaultTyping(
-                objectMapper.getPolymorphicTypeValidator(),
+                typeValidator,
                 ObjectMapper.DefaultTyping.NON_FINAL,
                 com.fasterxml.jackson.annotation.JsonTypeInfo.As.PROPERTY);
     }
@@ -150,13 +157,13 @@ public class RedisService {
             String state = entity.getState();
             if (state != null) {
                 stringRedisTemplate.opsForValue().set("auth:state:" + state, id, 10, TimeUnit.MINUTES);
-                log.debug("Saved tracking state mapping: auth:state:{} -> {}", state, id);
+                log.debug("Saved tracking state mapping for authorization {}", id);
             }
 
             String clientState = entity.getClientState();
             if (clientState != null && !clientState.equals(state)) {
                 stringRedisTemplate.opsForValue().set("auth:state:" + clientState, id, 10, TimeUnit.MINUTES);
-                log.debug("Saved client state mapping: auth:state:{} -> {}", clientState, id);
+                log.debug("Saved client state mapping for authorization {}", id);
             }
 
         } catch (Exception e) {

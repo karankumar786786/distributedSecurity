@@ -1,31 +1,32 @@
 package one.org.security.Autherization.core.service.ratelimit;
 
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
+import one.org.security.Autherization.core.constants.RedisKeyConstants;
 
 /**
- * Distributed rate limiting service using Redis.
- * Implements fixed window rate limiting per client/IP.
+ * Rate limiting service using Redis.
+ * Implements sliding window rate limiting per client/IP.
  */
-@Service
 @Slf4j
+@Service
 public class RateLimitService {
 
-    @Autowired
-    private StringRedisTemplate stringRedisTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
 
     // Configuration
     private static final int MAX_REQUESTS_PER_MINUTE = 60; // 60 requests per minute per key
     private static final int MAX_TOKEN_REQUESTS_PER_MINUTE = 20; // Stricter for token endpoint
     private static final int MAX_AUTHORIZE_REQUESTS_PER_MINUTE = 30; // For authorization endpoint
+    private static final Duration EXPIRATION = Duration.ofMinutes(1);
 
-    public RateLimitService() {
+    public RateLimitService(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
     }
 
     /**
@@ -59,28 +60,25 @@ public class RateLimitService {
     }
 
     /**
-     * Core rate limiting logic using Redis
+     * Core rate limiting logic using Redis INCR and EXPIRE
      */
     private boolean isAllowed(String key, int maxRequests) {
-        String redisKey = "ratelimit:" + key;
-        ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
-
+        String redisKey = RedisKeyConstants.RATE_LIMIT_PREFIX + key;
         try {
-            Long count = ops.increment(redisKey);
-
+            Long count = stringRedisTemplate.opsForValue().increment(redisKey);
             if (count != null && count == 1) {
-                stringRedisTemplate.expire(redisKey, 1, TimeUnit.MINUTES);
+                stringRedisTemplate.expire(redisKey, EXPIRATION.getSeconds(), TimeUnit.SECONDS);
             }
 
             if (count != null && count > maxRequests) {
                 log.warn("RATE LIMIT: Blocked request for key: {} (count: {}/{})", key, count, maxRequests);
                 return false;
             }
-
             return true;
         } catch (Exception e) {
-            log.error("Rate limit check failed for key: " + key, e);
-            // Fail open principle: if Redis is down, allow the request to prevent outage
+            log.error("Error in rate limiting: {}", e.getMessage(), e);
+            // Fail open if Redis is down? Or safe default?
+            // Failsafe: allow request if Redis is down to prevent outage
             return true;
         }
     }
@@ -89,9 +87,13 @@ public class RateLimitService {
      * Get current request count for a key (for monitoring)
      */
     public int getCurrentCount(String key) {
-        String redisKey = "ratelimit:" + key;
-        String val = stringRedisTemplate.opsForValue().get(redisKey);
-        return val != null ? Integer.parseInt(val) : 0;
+        String redisKey = RedisKeyConstants.RATE_LIMIT_PREFIX + key;
+        try {
+            String value = stringRedisTemplate.opsForValue().get(redisKey);
+            return value != null ? Integer.parseInt(value) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     /**

@@ -24,15 +24,10 @@ public class OAuth2DebugFilter extends OncePerRequestFilter {
             log.debug("==============================================");
             log.debug("OAuth2DebugFilter - {} {}", method, uri);
             log.debug("Parameters: {}", request.getParameterMap().keySet());
-            log.debug("Has user_oauth_approval: {}", request.getParameter("user_oauth_approval"));
 
-            // Show scope parameters
             String[] scopes = request.getParameterValues("scope");
             if (scopes != null) {
                 log.debug("Scope count: {}", scopes.length);
-                for (int i = 0; i < scopes.length; i++) {
-                    log.debug("Scope[{}]: {}", i, scopes[i]);
-                }
             }
 
             // Check authentication

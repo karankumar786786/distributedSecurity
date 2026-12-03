@@ -92,7 +92,7 @@ public class AccountController {
         User userFromDb = userService.getUserById(user.getId());
         // creating device hash from the raw device bind
         HmacDTO hash = hmacService.encode(rawDeviceBind);
-        // change the phone number if all ok then 
+        // change the phone number if all ok then
         userAccountService.changePhoneNumber(request, userFromDb, hash.signature(), hash.keyId(), ipAddress);
         return new ResponseEntity<>(HttpStatus.ACCEPTED);
     }

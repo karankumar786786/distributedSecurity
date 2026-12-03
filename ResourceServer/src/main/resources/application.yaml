@@ -1,6 +1,9 @@
 spring:
   application:
     name: ResourceServer
+  autoconfigure:
+    exclude:
+      - io.opentelemetry.instrumentation.spring.autoconfigure.instrumentation.kafka.KafkaInstrumentationAutoConfiguration
   security:
     oauth2:
       resourceserver:
@@ -8,9 +11,38 @@ spring:
           issuer-uri: http://localhost:12000
           jwk-set-uri: http://localhost:12000/oauth2/jwks
 server:
-  port: 11000
+  port: 10002
 
 encryption:
   master-key: "1234567890123456"
 jwt:
   secret: "jwt-secret-key-for-mail-processor-jwt-secret-key"
+
+# OpenTelemetry - Traces to Zipkin
+otel:
+  service:
+    name: ${spring.application.name}
+  traces:
+    exporter: zipkin
+  exporter:
+    otlp:
+      enabled: false
+    zipkin:
+      endpoint: http://localhost:9411/api/v2/spans
+      enabled: true
+
+# Actuator endpoints for Prometheus
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+# Logging with trace context
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{trace_id},%X{span_id}]"

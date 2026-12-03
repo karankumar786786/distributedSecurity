@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import lombok.extern.slf4j.Slf4j;
+import one.org.security.Autherization.api.error.CustomError.AuthorizationNotFoundException;
 import one.org.security.Autherization.api.error.CustomError.ClientNotFoundException;
 import one.org.security.Autherization.api.error.StandardErrorApiResponse;
 
@@ -29,6 +30,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<StandardErrorApiResponse> handleClientNotFoundException(ClientNotFoundException ex) {
         log.warn("Client not found: {}", ex.getMessage());
         return build(HttpStatus.NOT_FOUND, "Client not found", null);
+    }
+
+    @ExceptionHandler(AuthorizationNotFoundException.class)
+    public ResponseEntity<StandardErrorApiResponse> handleAuthorizationNotFoundException(
+            AuthorizationNotFoundException ex) {
+        log.warn("Authorization not found");
+        return build(HttpStatus.NOT_FOUND, "Authorization not found", null);
     }
 
     @ExceptionHandler(SecurityException.class)
